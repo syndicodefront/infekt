@@ -405,11 +405,11 @@ impl PresentationInspector {
                     current_nfo.get_file_name().unwrap_or_default(),
                 ))
                 .push(property_row(
-                    "Path",
+                    "Folder",
                     current_nfo
                         .get_file_path()
-                        .map(|path| path.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
+                        .and_then(|path| path.parent()?.file_name())
+                        .map_or_else(|| "—".into(), |name| name.to_string_lossy()),
                 ));
 
             if let Some(grid) = current_nfo.get_renderer_grid() {
