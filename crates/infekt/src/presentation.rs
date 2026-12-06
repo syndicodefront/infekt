@@ -4,8 +4,11 @@ use palette::rgb::{Rgb, Rgba};
 
 use crate::settings::NfoRenderSettings;
 
-pub(crate) const BUILT_IN_THEMES: [NfoThemePreset; 2] =
-    [NfoThemePreset::NeonPasture, NfoThemePreset::CobaltPaper];
+pub(crate) const BUILT_IN_THEMES: [NfoThemePreset; 3] = [
+    NfoThemePreset::NeonPasture,
+    NfoThemePreset::CobaltPaper,
+    NfoThemePreset::BigBadWolf,
+];
 
 const MIN_ZOOM_PERCENT: u16 = 50;
 const MAX_ZOOM_PERCENT: u16 = 300;
@@ -37,10 +40,22 @@ const COBALT_PAPER: ThemeValues = ThemeValues {
     hyperlink_underline: true,
 };
 
+const BIG_BAD_WOLF: ThemeValues = ThemeValues {
+    background_color: Rgb::new(1.0, 0.996, 0.99),
+    text_color: Rgba::new(0.04, 0.04, 0.04, 1.0),
+    art_color: Rgba::new(0.75, 0.075, 0.095, 1.0),
+    glow_enabled: true,
+    glow_color: Rgba::new(0.94, 0.72, 0.72, 1.0),
+    glow_radius: 8,
+    hyperlink_color: Rgba::new(0.0, 0.38, 0.9, 1.0),
+    hyperlink_underline: true,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NfoThemePreset {
     NeonPasture,
     CobaltPaper,
+    BigBadWolf,
     Custom,
 }
 
@@ -49,6 +64,7 @@ impl NfoThemePreset {
         match self {
             Self::NeonPasture => Some(&NEON_PASTURE),
             Self::CobaltPaper => Some(&COBALT_PAPER),
+            Self::BigBadWolf => Some(&BIG_BAD_WOLF),
             Self::Custom => None,
         }
     }
@@ -59,6 +75,7 @@ impl fmt::Display for NfoThemePreset {
         formatter.write_str(match self {
             Self::NeonPasture => "Neon Pasture",
             Self::CobaltPaper => "Cobalt Paper",
+            Self::BigBadWolf => "Big Bad Wolf",
             Self::Custom => "Custom",
         })
     }
@@ -207,6 +224,17 @@ mod tests {
         assert_eq!(settings.blur_enabled, expected.glow_enabled);
         assert_eq!(settings.blur_color, expected.glow_color);
         assert_eq!(settings.blur_radius, expected.glow_radius);
+    }
+
+    #[test]
+    fn big_bad_wolf_preset_uses_the_reference_paper_and_red_art_colors() {
+        let values = *NfoThemePreset::BigBadWolf.values().unwrap();
+
+        assert_eq!(values.background_color, Rgb::new(1.0, 0.996, 0.99));
+        assert_eq!(values.art_color, Rgba::new(0.75, 0.075, 0.095, 1.0));
+        assert_eq!(values.text_color, Rgba::new(0.04, 0.04, 0.04, 1.0));
+        assert!(values.glow_enabled);
+        assert_eq!(values.glow_radius, 8);
     }
 
     #[test]
