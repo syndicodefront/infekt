@@ -247,24 +247,23 @@ fn make_classic_body_html(nfo: &NfoData) -> String {
             }
 
             let block_shape = get_block_shape(grid_char, false);
-            let new_type;
             let mut link_url = None;
 
-            if block_shape == NfoRendererBlockShape::NoBlock
+            let new_type = if block_shape == NfoRendererBlockShape::NoBlock
                 || (block_shape == NfoRendererBlockShape::Whitespace
                     && current_type == HtmlRunType::Link)
             {
                 link_url = nfo.link_url(row, col);
-                new_type = if link_url.is_some() {
+                if link_url.is_some() {
                     HtmlRunType::Link
                 } else {
                     HtmlRunType::Text
-                };
+                }
             } else if block_shape == NfoRendererBlockShape::Whitespace {
-                new_type = current_type;
+                current_type
             } else {
-                new_type = HtmlRunType::Block;
-            }
+                HtmlRunType::Block
+            };
 
             if new_type != HtmlRunType::Unknown && new_type != current_type {
                 close_run(&mut html, current_type);

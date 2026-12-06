@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use icy_sauce::{
-    CharacterCapabilities, CharacterFormat, SauceDataType, SauceError, SauceRecord, StripMode,
-    header::SauceHeader, strip_sauce_ex,
+    CharacterCapabilities, CharacterFormat, SauceDataType, SauceError, SauceRecord,
+    header::SauceHeader,
 };
 use regex::Regex;
 
@@ -450,10 +450,8 @@ impl NfoData {
             return false;
         }
 
-        let units: Vec<u16> = raw
-            .chunks_exact(2)
-            .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
-            .collect();
+        let (chunks, _) = raw.as_chunks::<2>();
+        let units: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
 
         let Ok(decoded) = String::from_utf16(&units) else {
             self.last_error = "Unrecognized file format or broken file.".to_string();
@@ -685,13 +683,12 @@ fn make_sauce_info(data: &[u8], header: &SauceHeader) -> Result<SauceInfo, Strin
     let capabilities = CharacterCapabilities::try_from(header).map_err(sauce_error_message)?;
     let format = CharacterFormat::from_sauce(header.file_type);
 
-    let Some(_record) = SauceRecord::from_bytes(data).map_err(sauce_error_message)? else {
+    let Some(record) = SauceRecord::from_bytes(data).map_err(sauce_error_message)? else {
         return Ok(SauceInfo::plain(data.len()));
     };
 
-    let mut data_len = strip_sauce_ex(data, StripMode::LastStripFinalEof)
-        .data
-        .len();
+    // The parsed record excludes advertised comments when the COMNT marker is missing.
+    let mut data_len = data.len() - record.record_len();
     while data_len > 0 && data[data_len - 1] == SAUCE_EOF {
         data_len -= 1;
     }
