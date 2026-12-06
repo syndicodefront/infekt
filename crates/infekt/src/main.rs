@@ -8,13 +8,26 @@ mod gui;
 mod presentation;
 mod settings;
 
+use std::path::PathBuf;
+
 pub use infekt_core as core;
 
 use app::InfektApp;
 use iced::window::{self, icon};
 
 pub fn main() -> iced::Result {
-    iced::application(InfektApp::new, InfektApp::update, InfektApp::view)
+    let startup_file = std::env::args_os().nth(1).map(|arg| {
+        let path = PathBuf::from(arg);
+        std::path::absolute(&path).unwrap_or(path)
+    });
+
+    let application = iced::application(
+        move || InfektApp::new(startup_file.clone()),
+        InfektApp::update,
+        InfektApp::view,
+    );
+
+    application
         .window(initial_window_settings())
         .settings(iced::Settings {
             antialiasing: true,
