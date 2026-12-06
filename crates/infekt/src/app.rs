@@ -27,7 +27,7 @@ use self::folder_browser::{
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
     NoOp,
-    MainWindowCreated(Option<iced::window::Id>),
+    MainWindowCreated(Option<iced::window::Id>, Option<PathBuf>),
     MainView(main_view::Message),
     Inspector(presentation_inspector::Message),
     About(about_screen::Message),
@@ -63,7 +63,7 @@ pub(crate) struct InfektApp {
 }
 
 impl InfektApp {
-    pub fn new() -> (Self, Task<Message>) {
+    pub fn new(startup_file: Option<PathBuf>) -> (Self, Task<Message>) {
         let presentation = PresentationState::new();
         let mut settings = NfoRenderSettings::default();
         presentation
@@ -86,7 +86,8 @@ impl InfektApp {
         };
 
         let task = Task::batch([
-            iced::window::oldest().map(Message::MainWindowCreated),
+            iced::window::oldest()
+                .map(move |window_id| Message::MainWindowCreated(window_id, startup_file.clone())),
             PresentationInspector::load_font_names().map(Message::Inspector),
         ]);
 
@@ -109,9 +110,9 @@ impl InfektApp {
 
         let task = match message {
             Message::NoOp => Task::none(),
-            Message::MainWindowCreated(window_id) => {
+            Message::MainWindowCreated(window_id, startup_file) => {
                 self.main_window_id = window_id;
-                Task::none()
+                self.open_file(startup_file)
             }
             Message::MainView(message) => {
                 self.main_view.update(message);
@@ -433,7 +434,7 @@ mod tests {
 
     #[test]
     fn shell_controls_update_session_state() {
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
 
         let _ = app.update(Message::ToggleInspector);
         assert!(!app.presentation.inspector_open);
@@ -465,7 +466,7 @@ mod tests {
 
     #[test]
     fn presentation_only_controls_do_not_change_render_settings() {
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
         let settings_hash = app.active_render_settings.hash();
 
         let _ = app.update(Message::Inspector(
@@ -517,7 +518,7 @@ mod tests {
 
     #[test]
     fn keyboard_subscription_accepts_runtime_browser_state() {
-        let (app, _startup) = InfektApp::new();
+        let (app, _startup) = InfektApp::new(None);
 
         // Iced checks this constraint during code generation, so constructing the
         // subscription here guards against accidentally capturing state again.
@@ -601,12 +602,30 @@ mod tests {
     }
 
     #[test]
+    fn main_window_creation_opens_the_startup_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("startup file.nfo");
+        std::fs::write(&path, b"Startup NFO").unwrap();
+        let (mut app, _startup) = InfektApp::new(Some(path.clone()));
+        let window_id = iced::window::Id::unique();
+
+        let _ = app.update(Message::MainWindowCreated(
+            Some(window_id),
+            Some(path.clone()),
+        ));
+
+        assert_eq!(app.main_window_id, Some(window_id));
+        assert_eq!(app.current_nfo.get_file_path(), Some(path.as_path()));
+        assert!(app.folder_browser.request_scan().is_some());
+    }
+
+    #[test]
     fn failed_transactional_load_preserves_the_current_nfo() {
         let directory = tempfile::tempdir().unwrap();
         let valid = directory.path().join("valid.nfo");
         std::fs::write(&valid, b"valid NFO").unwrap();
         let missing = directory.path().join("missing.nfo");
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
 
         let _ = app.load_new_nfo(Some(valid.clone())).unwrap();
         assert!(app.load_new_nfo(Some(missing)).is_err());
@@ -617,7 +636,7 @@ mod tests {
 
     #[test]
     fn file_drop_events_only_apply_to_the_main_window() {
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
         let main_window = iced::window::Id::unique();
         let other_window = iced::window::Id::unique();
         app.main_window_id = Some(main_window);
@@ -647,7 +666,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("release.bin");
         std::fs::write(&path, b"valid NFO").unwrap();
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
         let main_window = iced::window::Id::unique();
         app.main_window_id = Some(main_window);
 
@@ -675,7 +694,7 @@ mod tests {
         std::fs::write(&malformed, "x".repeat(2_001)).unwrap();
         let oversized = directory.path().join("oversized.nfo");
         std::fs::write(&oversized, vec![b'x'; 3 * 1024 * 1024 + 1]).unwrap();
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
         let main_window = iced::window::Id::unique();
         app.main_window_id = Some(main_window);
         let _ = app.load_new_nfo(Some(valid.clone())).unwrap();
@@ -707,7 +726,7 @@ mod tests {
         std::fs::write(&first, b"first").unwrap();
         std::fs::write(&invalid, "x".repeat(2_001)).unwrap();
         std::fs::write(&third, b"third").unwrap();
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
 
         let _ = app.load_new_nfo(Some(first.clone())).unwrap();
         let scan = app.folder_browser.request_scan().unwrap().run();
@@ -735,7 +754,7 @@ mod tests {
         std::fs::write(&current, b"current").unwrap();
         std::fs::write(&invalid, "x".repeat(2_001)).unwrap();
         std::fs::write(&fourth, b"fourth").unwrap();
-        let (mut app, _startup) = InfektApp::new();
+        let (mut app, _startup) = InfektApp::new(None);
 
         let _ = app.load_new_nfo(Some(current.clone())).unwrap();
         let initial = app.folder_browser.request_scan().unwrap().run();
