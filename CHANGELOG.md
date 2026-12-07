@@ -1,3 +1,10 @@
+## v2.0.0-alpha.6
+
+- Restore the configurable block art glow in the Enhanced view (#164).
+- Open an NFO by passing its path to the desktop application.
+- Add the Big Bad Wolf theme and show the parent folder in file properties.
+- Refine the backdrop and zoom controls, and fix the extra console window in Windows release builds.
+
 ## v2.x
   * Rust 2.x is now the primary repository layout.
   * Rust code lives under `crates/`, with separate `infekt`, `infekt-core`, and `infekt-cli` workspace packages.
