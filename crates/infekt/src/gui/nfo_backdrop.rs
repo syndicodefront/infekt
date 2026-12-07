@@ -1,3 +1,4 @@
+use super::block_geometry::{PixelRect, block_geometry};
 use iced::widget::image::Handle;
 use image::{Rgba as ImageRgba, RgbaImage, imageops};
 use palette::rgb::{Rgb, Rgba};
@@ -300,28 +301,6 @@ fn cover_origin_range(canvas_extent: f64, rendered_extent: f64) -> (f64, f64) {
     (minimum_origin, maximum_origin)
 }
 
-#[derive(Debug, Clone, Copy)]
-struct PixelRect {
-    left: f64,
-    top: f64,
-    right: f64,
-    bottom: f64,
-}
-
-impl PixelRect {
-    fn subrect(self, left: f64, top: f64, right: f64, bottom: f64) -> Self {
-        let width = self.right - self.left;
-        let height = self.bottom - self.top;
-
-        Self {
-            left: self.left + width * left,
-            top: self.top + height * top,
-            right: self.left + width * right,
-            bottom: self.top + height * bottom,
-        }
-    }
-}
-
 fn rasterize(grid: &NfoRendererGrid, key: BackdropKey) -> Option<RgbaImage> {
     let bounds = visible_bounds(grid)?;
     let (horizontal_focal, vertical_focal) = ink_focal(grid, bounds, key);
@@ -611,33 +590,6 @@ fn is_visible_block(shape: &NfoRendererBlockShape) -> bool {
             | NfoRendererBlockShape::Whitespace
             | NfoRendererBlockShape::WhitespaceInText
     )
-}
-
-fn block_geometry(shape: &NfoRendererBlockShape) -> Option<(PixelRect, f32)> {
-    let full = PixelRect {
-        left: 0.0,
-        top: 0.0,
-        right: 1.0,
-        bottom: 1.0,
-    };
-
-    match shape {
-        NfoRendererBlockShape::FullBlock => Some((full, 1.0)),
-        NfoRendererBlockShape::FullBlockLightShade => Some((full, 90.0 / 255.0)),
-        NfoRendererBlockShape::FullBlockMediumShade => Some((full, 140.0 / 255.0)),
-        NfoRendererBlockShape::FullBlockDarkShade => Some((full, 190.0 / 255.0)),
-        NfoRendererBlockShape::LowerHalf => Some((full.subrect(0.0, 0.5, 1.0, 1.0), 1.0)),
-        NfoRendererBlockShape::UpperHalf => Some((full.subrect(0.0, 0.0, 1.0, 0.5), 1.0)),
-        NfoRendererBlockShape::RightHalf => Some((full.subrect(0.5, 0.0, 1.0, 1.0), 1.0)),
-        NfoRendererBlockShape::LeftHalf => Some((full.subrect(0.0, 0.0, 0.5, 1.0), 1.0)),
-        NfoRendererBlockShape::BlackSquare => Some((full.subrect(0.125, 0.125, 0.875, 0.875), 1.0)),
-        NfoRendererBlockShape::BlackSquareSmall => {
-            Some((full.subrect(0.25, 0.25, 0.75, 0.75), 1.0))
-        }
-        NfoRendererBlockShape::NoBlock
-        | NfoRendererBlockShape::Whitespace
-        | NfoRendererBlockShape::WhitespaceInText => None,
-    }
 }
 
 fn blend_rect(image: &mut RgbaImage, rect: PixelRect, color: [u8; 4], opacity: f32) {

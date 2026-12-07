@@ -1,4 +1,5 @@
 pub mod about_screen;
+mod block_geometry;
 pub mod main_view;
 pub(crate) mod named_colors;
 pub(crate) mod nfo_backdrop;
