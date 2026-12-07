@@ -1,4 +1,8 @@
+use std::cell::RefCell;
 use std::sync::Arc;
+
+use super::art_glow::GlowCache;
+use crate::gui::block_geometry::block_geometry;
 
 use iced::Point;
 use iced::advanced::graphics::geometry::{Cache, Frame, Text};
@@ -11,7 +15,7 @@ use iced::mouse;
 use iced::{Color, Element, Event, Length, Rectangle, Renderer, Size, Vector};
 
 use crate::core::nfo_data::NfoData;
-use crate::core::nfo_renderer_grid::{NfoRendererBlockShape, NfoRendererGrid, NfoRendererLine};
+use crate::core::nfo_renderer_grid::{NfoRendererGrid, NfoRendererLine};
 use crate::gui::utils::to_iced_color;
 use crate::settings::NfoRenderSettings;
 
@@ -35,6 +39,7 @@ impl<'a> EnhancedNfoView<'a> {
 
 #[derive(Default)]
 struct State {
+    glow: RefCell<GlowCache>,
     cache_key: Option<(u64, u64)>,
     cache: Vec<Cache<Renderer>>,
 }
@@ -115,16 +120,23 @@ impl<Message, Theme> Widget<Message, Theme, Renderer> for EnhancedNfoView<'_> {
             return;
         };
 
-        /*println!(
-            "NfoViewEnhanced::draw() - viewport: {:?} - bounds: {:?}",
-            viewport,
-            layout.bounds()
-        );*/
-
-        // XXX: heavily WIP !!!
-
         let state = tree.state.downcast_ref::<State>();
         let bounds = layout.bounds();
+
+        if grid.has_blocks
+            && self.render_settings.blur_enabled
+            && self.render_settings.blur_radius > 0
+        {
+            renderer.with_layer(*viewport, |renderer| {
+                state.glow.borrow_mut().draw(
+                    renderer,
+                    grid,
+                    &self.render_settings,
+                    bounds,
+                    *viewport,
+                );
+            });
+        }
 
         if state.cache.is_empty() {
             eprintln!("NfoViewEnhanced::draw() - cache is uninitialized");
@@ -192,9 +204,6 @@ impl<Message, Theme> Widget<Message, Theme, Renderer> for EnhancedNfoView<'_> {
                                 });
                             });
                         }
-
-                        // XXX: pass for blur
-                        // XXX: layers?
 
                         render_blocks(
                             &mut grid
@@ -290,86 +299,21 @@ fn render_blocks(
             for (block_index, block_shape) in block_group.blocks.iter().enumerate() {
                 let x = (block_group.col + block_index) as f32 * block_size.width;
 
-                let opacity: f32 = match block_shape {
-                    NfoRendererBlockShape::FullBlockLightShade => 90.0 / 255.0,
-                    NfoRendererBlockShape::FullBlockMediumShade => 140.0 / 255.0,
-                    NfoRendererBlockShape::FullBlockDarkShade => 190.0 / 255.0,
-                    _ => 1.0,
-                };
-
-                draw_block(
-                    Point::new(x, y),
-                    block_size,
-                    block_shape,
-                    block_color.scale_alpha(opacity),
-                    frame,
-                );
+                if let Some((rect, opacity)) = block_geometry(block_shape) {
+                    frame.fill_rectangle(
+                        Point::new(
+                            x + rect.left as f32 * block_size.width,
+                            y + rect.top as f32 * block_size.height,
+                        ),
+                        Size::new(
+                            (rect.right - rect.left) as f32 * block_size.width,
+                            (rect.bottom - rect.top) as f32 * block_size.height,
+                        ),
+                        block_color.scale_alpha(opacity),
+                    );
+                }
             }
         }
-    }
-}
-
-#[inline]
-fn draw_block(
-    top_left: Point,
-    block_size: Size,
-    block_shape: &NfoRendererBlockShape,
-    color: Color,
-    frame: &mut Frame<Renderer>,
-) {
-    let half_block_size = Size::new(block_size.width * 0.5, block_size.height * 0.5);
-    let half_vertical_block_size = Size::new(half_block_size.width, block_size.height);
-    let half_horizontal_block_size = Size::new(block_size.width, half_block_size.height);
-    let three_quarters_block_size = Size::new(block_size.width * 0.75, block_size.height * 0.75);
-
-    match block_shape {
-        NfoRendererBlockShape::FullBlock
-        | NfoRendererBlockShape::FullBlockLightShade
-        | NfoRendererBlockShape::FullBlockMediumShade
-        | NfoRendererBlockShape::FullBlockDarkShade => {
-            frame.fill_rectangle(top_left, block_size, color);
-        }
-        NfoRendererBlockShape::LowerHalf => {
-            frame.fill_rectangle(
-                Point::new(top_left.x, top_left.y + half_horizontal_block_size.height),
-                half_horizontal_block_size,
-                color,
-            );
-        }
-        NfoRendererBlockShape::UpperHalf => {
-            frame.fill_rectangle(top_left, half_horizontal_block_size, color);
-        }
-        NfoRendererBlockShape::RightHalf => {
-            frame.fill_rectangle(
-                Point::new(top_left.x + half_vertical_block_size.width, top_left.y),
-                half_vertical_block_size,
-                color,
-            );
-        }
-        NfoRendererBlockShape::LeftHalf => {
-            frame.fill_rectangle(top_left, half_vertical_block_size, color);
-        }
-        NfoRendererBlockShape::BlackSquare => {
-            frame.fill_rectangle(
-                Point::new(
-                    top_left.x + (block_size.width - three_quarters_block_size.width) * 0.5,
-                    top_left.y + (block_size.height - three_quarters_block_size.height) * 0.5,
-                ),
-                three_quarters_block_size,
-                color,
-            );
-        }
-        NfoRendererBlockShape::BlackSquareSmall => {
-            frame.fill_rectangle(
-                Point::new(
-                    top_left.x + block_size.width * 0.25,
-                    top_left.y + block_size.height * 0.25,
-                ),
-                half_block_size,
-                color,
-            );
-        }
-        _ => {}
     }
 }
 
@@ -412,3 +356,6 @@ mod tests {
         assert_eq!(visible_line_range(24.0, 0.0, 4, 24.0, 48.0), None);
     }
 }
+
+#[cfg(test)]
+mod render_checks;
