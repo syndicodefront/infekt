@@ -1956,7 +1956,7 @@ dependencies = [
 
 [[package]]
 name = "infekt"
-version = "2.0.0-alpha.5"
+version = "2.0.0-alpha.6"
 dependencies = [
  "colornames",
  "fontdb 0.24.0",
@@ -1974,7 +1974,7 @@ dependencies = [
 
 [[package]]
 name = "infekt-cli"
-version = "2.0.0-alpha.5"
+version = "2.0.0-alpha.6"
 dependencies = [
  "clap",
  "infekt-core",
@@ -1983,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "infekt-core"
-version = "2.0.0-alpha.5"
+version = "2.0.0-alpha.6"
 dependencies = [
  "askama",
  "hex_color",

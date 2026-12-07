@@ -1,6 +1,6 @@
 [package]
 name = "infekt-cli"
-version = "2.0.0-alpha.5"
+version = "2.0.0-alpha.6"
 edition = "2024"
 description = "Command-line interface for iNFekt."
 authors = ["syndicode"]
